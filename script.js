@@ -320,7 +320,15 @@ function toggleHeaderRecording() {
 }
 
 async function startHeaderRecording() {
+  // 二重起動防止
+  if (isRecording) return;
+
   try {
+    isRecording = true;
+    const btn = document.getElementById('headerRecordBtn');
+    btn.classList.add('is-recording');
+    btn.textContent = '⏹️ 録音停止';
+
     const stream = await navigator.mediaDevices.getUserMedia({ 
       audio: {
         echoCancellation: true,
@@ -363,38 +371,58 @@ async function startHeaderRecording() {
     };
 
     mediaRecorder.start();
-    isRecording = true;
-
     await requestWakeLock();
-
-    const btn = document.getElementById('headerRecordBtn');
-    btn.classList.add('is-recording');
-    btn.textContent = '⏹️ 録音停止';
 
     showRecordStatus(`🔴 朝礼を録音中...（他の操作も可能です）`, 'info');
 
   } catch (err) {
+    isRecording = false;
+    const btn = document.getElementById('headerRecordBtn');
+    if (btn) {
+      btn.classList.remove('is-recording');
+      btn.textContent = '🎙️ 朝礼録音';
+    }
+    hideRecordStatus();
     alert('マイクの使用許可が必要です。ブラウザのマイクアクセスを許可してください。');
     console.error('録音エラー:', err);
   }
 }
 
 function stopHeaderRecording() {
-  if (mediaRecorder && mediaRecorder.state === "recording") {
-    mediaRecorder.stop();
-    mediaRecorder.stream.getTracks().forEach(track => track.stop());
-    
-    isRecording = false;
-    releaseWakeLock();
+  // 状態に関わらずUIとフラグを確実にリセット
+  isRecording = false;
+  releaseWakeLock();
+  hideRecordStatus();
 
-    const btn = document.getElementById('headerRecordBtn');
+  const btn = document.getElementById('headerRecordBtn');
+  if (btn) {
     btn.classList.remove('is-recording');
     btn.textContent = '🎙️ 朝礼録音';
+  }
 
-    // 全画面ポップアップ（要約中モーダル）を表示
-    document.body.classList.add('modal-open');
-    const procModal = document.getElementById('processingModal');
-    if (procModal) procModal.style.display = 'flex';
+  if (mediaRecorder) {
+    if (mediaRecorder.state !== "inactive") {
+      try {
+        mediaRecorder.stop();
+      } catch (e) {
+        console.warn("mediaRecorder.stop エラー:", e);
+      }
+      // 全画面ポップアップ（要約中モーダル）を表示
+      document.body.classList.add('modal-open');
+      const procModal = document.getElementById('processingModal');
+      if (procModal) procModal.style.display = 'flex';
+    } else if (audioChunks.length > 0) {
+      // すでにOS側で停止していた場合でも、録音済みの音声データがあれば要約へ進める
+      const audioBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/mp4' });
+      document.body.classList.add('modal-open');
+      const procModal = document.getElementById('processingModal');
+      if (procModal) procModal.style.display = 'flex';
+      processAudioToPreview(audioBlob);
+    }
+
+    if (mediaRecorder.stream) {
+      mediaRecorder.stream.getTracks().forEach(track => track.stop());
+    }
   }
 }
 

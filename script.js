@@ -376,7 +376,7 @@ async function startHeaderRecording() {
     });
     
     const recorderOptions = {
-      audioBitsPerSecond: 32000
+      audioBitsPerSecond: RECORDING_BITS_PER_SECOND
     };
 
     if (typeof MediaRecorder.isTypeSupported === 'function') {
@@ -492,7 +492,7 @@ async function processAudioToPreview(blob) {
         action: 'generateAudioSummaryOnly',
         audioBase64: base64Data,
         mimeType: mimeType
-      }, { showBusy: false, timeoutMs: SUMMARY_TIMEOUT_MS, silentError: true });
+      }, { showBusy: false, timeoutMs: getSummaryTimeoutMs(base64Data), silentError: true });
 
       // 全画面ポップアップを閉じる
       const procModal = document.getElementById('processingModal');
@@ -557,7 +557,7 @@ async function retryGenerateSummary() {
     action: 'generateAudioSummaryOnly',
     audioBase64: audioData.base64Data,
     mimeType: audioData.mimeType
-  }, { showBusy: false, timeoutMs: SUMMARY_TIMEOUT_MS, silentError: true });
+  }, { showBusy: false, timeoutMs: getSummaryTimeoutMs(audioData.base64Data), silentError: true });
 
   if (procModal) procModal.style.display = 'none';
 
@@ -1219,7 +1219,19 @@ function setBusy(busy) {
 }
 
 // AI要約の待ち時間の上限（これを過ぎたら打ち切って「もう一度要約する」を出す）
-const SUMMARY_TIMEOUT_MS = 60000;
+// 録音が長いほど要約に時間がかかるため、録音の長さに応じて延ばす
+//   基本60秒 ＋ 録音1分あたり30秒（最大10分）。例：5分の録音 → 3分30秒まで待つ
+const SUMMARY_TIMEOUT_BASE_MS = 60000;
+const SUMMARY_TIMEOUT_PER_MIN_MS = 30000;
+const SUMMARY_TIMEOUT_MAX_MS = 600000;
+const RECORDING_BITS_PER_SECOND = 32000;
+
+function getSummaryTimeoutMs(base64Data) {
+  // base64 の文字数から音声の長さ（分）を見積もる（実際の音質が高い端末では長めに見積もられ、待ち時間も長くなる）
+  const bytes = (base64Data ? base64Data.length : 0) * 3 / 4;
+  const minutes = (bytes * 8 / RECORDING_BITS_PER_SECOND) / 60;
+  return Math.min(SUMMARY_TIMEOUT_BASE_MS + Math.ceil(minutes) * SUMMARY_TIMEOUT_PER_MIN_MS, SUMMARY_TIMEOUT_MAX_MS);
+}
 
 // options.showBusy: false のときは送信中表示を出さない（AI要約中モーダルなど専用の表示がある場合）
 // options.timeoutMs: 指定するとその時間で通信を打ち切る

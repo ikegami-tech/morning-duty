@@ -294,8 +294,8 @@ function renderEditList(data, filterKeyword = "") {
         </div>
         <div class="edit-controls">
           <button class="btn-step" onclick="openAvatarEditor(${item.no}, '${jsArg(item.name)}')" title="アイコン画像変更">🖼️</button>
-          <button class="btn-step" onclick="decrementDuty(${item.no}, '${jsArg(item.name)}')" title="回数を減らす">-</button>
-          <button class="btn-step" onclick="openDatePicker(${item.no}, '${jsArg(item.name)}')" title="日付を指定して回数を増やす">+</button>
+          <button class="btn-step btn-step-lg" onclick="decrementDuty(${item.no}, '${jsArg(item.name)}')" title="回数を減らす">-</button>
+          <button class="btn-step btn-step-lg" onclick="openDatePicker(${item.no}, '${jsArg(item.name)}')" title="日付を指定して回数を増やす">+</button>
           <button class="btn btn-delete" onclick="deleteMember(${item.no}, '${jsArg(item.name)}')">削除</button>
         </div>
       </div>
@@ -335,7 +335,7 @@ async function submitUpdateAvatar(no, name) {
       showRecordStatus('🖼️ 高画質処理中...', 'info');
       finalAvatarUrl = await resizeImageFile(fileInput.files[0]);
     } catch (err) {
-      alert("画像の読み込みに失敗しました。");
+      showAlert("画像の読み込みに失敗しました。");
       return;
     }
   }
@@ -421,7 +421,7 @@ async function startHeaderRecording() {
       btn.textContent = '🎙️ 朝礼録音';
     }
     hideRecordStatus();
-    alert('マイクの使用許可が必要です。ブラウザのマイクアクセスを許可してください。');
+    showAlert('マイクの使用許可が必要です。ブラウザのマイクアクセスを許可してください。');
     console.error('録音エラー:', err);
   }
 }
@@ -492,7 +492,7 @@ async function processAudioToPreview(blob) {
         action: 'generateAudioSummaryOnly',
         audioBase64: base64Data,
         mimeType: mimeType
-      }, { showBusy: false });
+      }, { showBusy: false, timeoutMs: SUMMARY_TIMEOUT_MS, silentError: true });
 
       // 全画面ポップアップを閉じる
       const procModal = document.getElementById('processingModal');
@@ -510,7 +510,7 @@ async function processAudioToPreview(blob) {
         document.getElementById('previewModal').style.display = 'flex';
       } else {
         document.body.classList.remove('modal-open');
-        showRetryStatus('❌ 要約生成に失敗しました（通信切断等）。');
+        showRetryStatus('❌ 要約生成に失敗しました（通信切断・時間切れ等）。');
       }
     };
   } catch (e) {
@@ -543,7 +543,7 @@ async function retryGenerateSummary() {
   }
 
   if (!audioData) {
-    alert("やり直し可能な録音データが見つかりません。再度録音を行ってください。");
+    showAlert("やり直し可能な録音データが見つかりません。再度録音を行ってください。");
     hideRecordStatus();
     return;
   }
@@ -557,7 +557,7 @@ async function retryGenerateSummary() {
     action: 'generateAudioSummaryOnly',
     audioBase64: audioData.base64Data,
     mimeType: audioData.mimeType
-  }, { showBusy: false });
+  }, { showBusy: false, timeoutMs: SUMMARY_TIMEOUT_MS, silentError: true });
 
   if (procModal) procModal.style.display = 'none';
 
@@ -676,7 +676,7 @@ function populateMemberSelect(selectedNo) {
 async function confirmAndSendChat() {
   const finalText = document.getElementById('previewTextarea').value.trim();
   if (!finalText) {
-    alert("テキスト内容が空です。");
+    showAlert("テキスト内容が空です。");
     return;
   }
 
@@ -717,8 +717,8 @@ async function confirmAndSendChat() {
   }
 }
 
-function cancelPreview() {
-  if (confirm('この要約（下書き）を完全に削除しますか？')) {
+async function cancelPreview() {
+  if (await showConfirm('この要約（下書き）を完全に削除しますか？', { okText: '削除する', danger: true })) {
     document.body.classList.remove('modal-open');
     document.getElementById('previewModal').style.display = 'none';
     pendingTargetNo = null;
@@ -886,7 +886,7 @@ async function saveMemo() {
 
   const text = document.getElementById('memoInput').value.trim();
   if (!text) {
-    alert('メモ内容を入力してください。');
+    showAlert('メモ内容を入力してください。');
     return;
   }
 
@@ -924,7 +924,7 @@ function startEditMemo(memoId) {
 }
 
 async function deleteMemoItem(memoId) {
-  if (!confirm('このメモを削除しますか？')) return;
+  if (!await showConfirm('このメモを削除しますか？', { okText: '削除する', danger: true })) return;
 
   await sendPost({ action: 'deleteMemo', targetNo: currentMemoTargetNo, memoId: memoId });
 
@@ -983,7 +983,7 @@ function closeDatePicker() {
 async function submitCustomDuty(no, name) {
   const dateVal = document.getElementById('customDutyDate').value;
   if (!dateVal) {
-    alert("日付を選択してください。");
+    showAlert("日付を選択してください。");
     return;
   }
   closeDatePicker();
@@ -994,7 +994,7 @@ async function submitCustomDuty(no, name) {
 }
 
 async function decrementDuty(no, name) {
-  if (!confirm(`${name} さんの直近の朝礼完了を取り消し（マイナス）しますか？`)) return;
+  if (!await showConfirm(`${name} さんの直近の朝礼完了を取り消し（マイナス）しますか？`, { okText: '取り消す' })) return;
   const beforeHistory = [...(findMember(no)?.history || [])];
   const res = await sendPost({ action: 'decrement', targetNo: no });
   if (res && res.success) {
@@ -1074,16 +1074,16 @@ async function submitDuty(no, name) {
 
   // 新形式 "YYYY-MM-DD" と旧形式 "M/D" の両方で今日の完了を確認する
   if (member && Array.isArray(member.history) && member.history.some(isTodayHistoryDate)) {
-    alert(`【確認】\n${name} さんは本日すでに完了が記録されています。`);
+    showAlert(`【確認】\n${name} さんは本日すでに完了が記録されています。`);
     return;
   }
 
-  if (!confirm(`${name} さんの朝礼完了を記録しますか？\n`)) return;
+  if (!await showConfirm(`${name} さんの朝礼完了を記録しますか？`, { okText: '記録する' })) return;
   
   const res = await sendPost({ action: 'complete', targetNo: no });
   if (res && res.success) {
     if (res.alreadyCompleted) {
-      alert(`${name} さんは本日すでに完了が記録されています。`);
+      showAlert(`${name} さんは本日すでに完了が記録されています。`);
     } else {
       showUndoBar(`${name} さんの完了を記録しました`, { action: 'undo', undoType: 'complete', targetNo: no });
     }
@@ -1099,7 +1099,7 @@ async function addMember() {
   let avatarUrl = avatarUrlInput ? avatarUrlInput.value.trim() : "";
 
   if (!name) {
-    alert("名前を入力してください。");
+    showAlert("名前を入力してください。");
     return;
   }
 
@@ -1108,12 +1108,12 @@ async function addMember() {
       showRecordStatus('🖼️ 高画質処理中...', 'info');
       avatarUrl = await resizeImageFile(avatarFileInput.files[0]);
     } catch (err) {
-      alert("画像の読み込みに失敗しました。");
+      showAlert("画像の読み込みに失敗しました。");
       return;
     }
   }
 
-  if (!confirm(`${name} さんを新規追加しますか？`)) return;
+  if (!await showConfirm(`${name} さんを新規追加しますか？`, { okText: '追加する' })) return;
 
   const res = await sendPost({ action: 'add', name: name, avatarUrl: avatarUrl });
   if (res && res.success) {
@@ -1125,7 +1125,7 @@ async function addMember() {
 }
 
 async function deleteMember(no, name) {
-  if (!confirm(`本当に ${name} さん（No.${no}）を削除しますか？`)) return;
+  if (!await showConfirm(`本当に ${name} さん（No.${no}）を削除しますか？`, { okText: '削除する', danger: true })) return;
   
   const res = await sendPost({ action: 'delete', targetNo: no });
   if (res && res.success) {
@@ -1144,6 +1144,59 @@ async function executeUndo() {
   const payload = pendingUndoPayload;
   hideUndoBar();
   await sendPost(payload);
+}
+
+/* --- アプリ内ダイアログ（ブラウザ標準の confirm / alert の代わり） --- */
+let dialogQueue = Promise.resolve();
+
+// 1つずつ順番に表示する。戻り値: OK なら true、キャンセルなら false
+function openAppDialog({ message, okText = 'OK', cancelText = null, danger = false }) {
+  const run = () => new Promise(resolve => {
+    const overlay = document.getElementById('appDialog');
+    const msgEl = document.getElementById('appDialogMessage');
+    const okBtn = document.getElementById('appDialogOk');
+    const cancelBtn = document.getElementById('appDialogCancel');
+
+    msgEl.textContent = message;
+    okBtn.textContent = okText;
+    okBtn.classList.toggle('danger', danger);
+    cancelBtn.style.display = cancelText ? '' : 'none';
+    cancelBtn.textContent = cancelText || '';
+
+    const close = (result) => {
+      overlay.style.display = 'none';
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      overlay.onclick = null;
+      document.removeEventListener('keydown', onKey);
+      resolve(result);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') close(false);
+      // Enter は今選ばれているボタンを押す（削除など危険な操作はキャンセルが選ばれた状態で開く）
+    };
+
+    okBtn.onclick = () => close(true);
+    cancelBtn.onclick = () => close(false);
+    // 背景タップは「キャンセル」扱い（お知らせのみのときは閉じるだけ）
+    overlay.onclick = (e) => { if (e.target === overlay) close(!cancelText); };
+    document.addEventListener('keydown', onKey);
+
+    overlay.style.display = 'flex';
+    // 削除など危険な操作は、うっかり確定しないようキャンセル側を選んだ状態で開く
+    (danger && cancelText ? cancelBtn : okBtn).focus();
+  });
+  const p = dialogQueue.then(run);
+  dialogQueue = p.catch(() => {});
+  return p;
+}
+
+function showConfirm(message, { okText = 'OK', cancelText = 'キャンセル', danger = false } = {}) {
+  return openAppDialog({ message, okText, cancelText, danger });
+}
+
+function showAlert(message) {
+  return openAppDialog({ message, okText: 'OK' });
 }
 
 /* --- 通信中表示（二度押し防止） --- */
@@ -1165,16 +1218,25 @@ function setBusy(busy) {
   }
 }
 
+// AI要約の待ち時間の上限（これを過ぎたら打ち切って「もう一度要約する」を出す）
+const SUMMARY_TIMEOUT_MS = 60000;
+
 // options.showBusy: false のときは送信中表示を出さない（AI要約中モーダルなど専用の表示がある場合）
+// options.timeoutMs: 指定するとその時間で通信を打ち切る
+// options.silentError: true のときは通信エラーのお知らせを出さない（呼び出し側で表示する場合）
 async function sendPost(payload, options = {}) {
   const showBusy = options.showBusy !== false;
   activePostCount++;
   if (showBusy) setBusy(true);
 
+  const controller = options.timeoutMs ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), options.timeoutMs) : null;
+
   try {
     const response = await fetch(GAS_URL, {
       method: 'POST',
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: controller ? controller.signal : undefined
     });
 
     const result = await response.json();
@@ -1197,11 +1259,12 @@ async function sendPost(payload, options = {}) {
     return result;
 
   } catch (error) {
-    alert("処理中にエラーが発生しました。");
     console.error(error);
+    if (!options.silentError) showAlert("処理中にエラーが発生しました。");
     fetchDutyData();
     return null;
   } finally {
+    if (timeoutId) clearTimeout(timeoutId);
     activePostCount--;
     if (activePostCount === 0) setBusy(false);
   }

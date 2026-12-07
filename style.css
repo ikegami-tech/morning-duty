@@ -766,3 +766,54 @@ body.is-busy #memoModal .memo-card-btn {
   pointer-events: none;
   opacity: 0.6;
 }
+
+/* 「−」「＋」ボタンを押しやすい大きさにする */
+.btn-step.btn-step-lg {
+  width: 36px;
+  height: 36px;
+  font-size: 1.2rem;
+}
+
+/* 拡大を許可したため、iPhoneで入力欄を選んだときに画面が勝手に拡大されないよう、
+   タッチ端末では入力欄の文字を16pxにする（16px未満だと自動で拡大される） */
+@media (pointer: coarse) {
+  input[type="text"],
+  input[type="date"],
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* アプリ内の確認・お知らせダイアログ */
+.app-dialog-overlay { z-index: 2000; }
+.app-dialog {
+  max-width: 340px;
+  padding: 22px 20px 16px;
+}
+.app-dialog-message {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: #333;
+  white-space: pre-line;
+  word-break: break-word;
+  text-align: center;
+  margin-bottom: 18px;
+}
+.app-dialog-actions {
+  display: flex;
+  gap: 10px;
+}
+.app-dialog-btn {
+  flex: 1;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.app-dialog-cancel { background-color: #e9ecef; color: #495057; }
+.app-dialog-cancel:hover { background-color: #dee2e6; }
+.app-dialog-ok { background-color: #002b66; color: #fff; }
+.app-dialog-ok:hover { background-color: #00183e; }
+.app-dialog-ok.danger { background-color: #dc3545; }
+.app-dialog-ok.danger:hover { background-color: #bd2130; }

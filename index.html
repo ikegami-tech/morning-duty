@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>朝礼当番表</title>
   
   <!-- 画像ファビコン設定 -->
@@ -206,6 +206,17 @@
         <div id="memoTimeline" class="memo-timeline">
           <!-- JSで動的描画 -->
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- アプリ内の確認・お知らせダイアログ（ブラウザ標準の確認画面の代わり） -->
+  <div id="appDialog" class="modal-overlay app-dialog-overlay" style="display: none;">
+    <div class="modal-content app-dialog" role="alertdialog" aria-modal="true" aria-labelledby="appDialogMessage">
+      <div id="appDialogMessage" class="app-dialog-message"></div>
+      <div class="app-dialog-actions">
+        <button id="appDialogCancel" type="button" class="btn app-dialog-btn app-dialog-cancel">キャンセル</button>
+        <button id="appDialogOk" type="button" class="btn app-dialog-btn app-dialog-ok">OK</button>
       </div>
     </div>
   </div>

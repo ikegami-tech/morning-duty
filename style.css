@@ -754,3 +754,14 @@ h1:hover {
 .credo-card.active .credo-body {
   display: block;
 }
+
+/* 送信中は操作ボタンを押せないようにする（二度押し防止） */
+body.is-busy #app .btn,
+body.is-busy #undoBar .btn,
+body.is-busy #settingsModal .btn,
+body.is-busy #settingsModal .btn-step,
+body.is-busy #memoModal .btn,
+body.is-busy #memoModal .memo-card-btn {
+  pointer-events: none;
+  opacity: 0.6;
+}

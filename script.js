@@ -118,6 +118,41 @@ function getTodayIsoDateString() {
   return `${year}-${month}-${date}`;
 }
 
+// 履歴の日付（"YYYY-MM-DD" または旧形式 "M/D"）が今日（日本時間）かどうか
+function isTodayHistoryDate(dateStr) {
+  const todayIso = getTodayIsoDateString();
+  const s = String(dateStr).trim();
+  if (s === todayIso) return true;
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})$/);
+  if (m) {
+    const [, , todayMonth, todayDate] = todayIso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return Number(m[1]) === Number(todayMonth) && Number(m[2]) === Number(todayDate);
+  }
+  return false;
+}
+
+// 履歴の日付を "YYYY-MM-DD" に変換（旧形式 "M/D" は今日以前で直近の年とみなす）
+function toIsoHistoryDate(dateStr) {
+  const s = String(dateStr).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})$/);
+  if (!m) return null;
+  const todayIso = getTodayIsoDateString();
+  let year = Number(todayIso.slice(0, 4));
+  const mmdd = `${String(m[1]).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`;
+  if (`${year}-${mmdd}` > todayIso) year -= 1;
+  return `${year}-${mmdd}`;
+}
+
+// onclick="func('...')" に文字列を埋め込むときのエスケープ（JS文字列 → HTML属性の順）
+function jsArg(str) {
+  return escapeHtml(escapeJsString(str));
+}
+
+function findMember(no, data = globalData) {
+  return data?.list?.find(m => Number(m.no) === Number(no)) || null;
+}
+
 async function fetchDutyData() {
   try {
     const response = await fetch(GAS_URL, { redirect: "follow" });
@@ -175,11 +210,11 @@ function renderUI(data) {
       <div class="today-date">📅 ${todayStr}</div>
       <div class="label">次の当番予定</div>
       <div class="next-avatar-wrapper">
-        <img src="${nextAvatar}" alt="${data.next.name}" class="next-avatar-img" onerror="this.src='${DEFAULT_AVATAR}user'">
+        <img src="${escapeHtml(nextAvatar)}" alt="${escapeHtml(data.next.name)}" class="next-avatar-img" onerror="this.src='${DEFAULT_AVATAR}user'">
       </div>
-      <div class="name">${data.next.name} さん</div>
+      <div class="name">${escapeHtml(data.next.name)} さん</div>
       <div class="no">No. ${data.next.no}</div>
-      <button class="btn btn-main" onclick="submitDuty(${data.next.no}, '${data.next.name}')">本日の朝礼完了</button>
+      <button class="btn btn-main" onclick="submitDuty(${data.next.no}, '${jsArg(data.next.name)}')">本日の朝礼完了</button>
     </div>
 
     <div class="list-title">次回以降の朝礼順一覧</div>
@@ -211,12 +246,12 @@ function renderUI(data) {
       <div class="member-item ${isNext ? 'is-next' : ''}">
         <div class="member-info">
           <span class="member-no">No.${item.no}</span>
-          <img src="${avatarUrl}" alt="${item.name}" class="member-avatar" onerror="this.src='${DEFAULT_AVATAR}user'">
-          <span class="member-name">${item.name}</span>
+          <img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(item.name)}" class="member-avatar" onerror="this.src='${DEFAULT_AVATAR}user'">
+          <span class="member-name">${escapeHtml(item.name)}</span>
         </div>
         <div class="member-actions">
           <span class="turn-badge ${badgeClass}">${badgeText}</span>
-          <button class="btn btn-small" onclick="submitDuty(${item.no}, '${item.name}')">完了</button>
+          <button class="btn btn-small" onclick="submitDuty(${item.no}, '${jsArg(item.name)}')">完了</button>
         </div>
       </div>
     `;
@@ -252,16 +287,16 @@ function renderEditList(data, filterKeyword = "") {
       <div class="edit-member-item">
         <div class="member-info">
           <span class="member-no">No.${item.no}</span>
-          <button type="button" class="member-name-clickable" onclick="openMemoModal(${item.no}, '${item.name}')" title="クリックしてメモを開く">
-            <img src="${avatarUrl}" alt="${item.name}" class="member-avatar" style="width:22px;height:22px;" onerror="this.src='${DEFAULT_AVATAR}user'">
-            ${item.name}
+          <button type="button" class="member-name-clickable" onclick="openMemoModal(${item.no}, '${jsArg(item.name)}')" title="クリックしてメモを開く">
+            <img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(item.name)}" class="member-avatar" style="width:22px;height:22px;" onerror="this.src='${DEFAULT_AVATAR}user'">
+            ${escapeHtml(item.name)}
           </button>
         </div>
         <div class="edit-controls">
-          <button class="btn-step" onclick="openAvatarEditor(${item.no}, '${item.name}', \`${item.avatarUrl || ''}\`)" title="アイコン画像変更">🖼️</button>
-          <button class="btn-step" onclick="decrementDuty(${item.no}, '${item.name}')" title="回数を減らす">-</button>
-          <button class="btn-step" onclick="openDatePicker(${item.no}, '${item.name}')" title="日付を指定して回数を増やす">+</button>
-          <button class="btn btn-delete" onclick="deleteMember(${item.no}, '${item.name}')">削除</button>
+          <button class="btn-step" onclick="openAvatarEditor(${item.no}, '${jsArg(item.name)}')" title="アイコン画像変更">🖼️</button>
+          <button class="btn-step" onclick="decrementDuty(${item.no}, '${jsArg(item.name)}')" title="回数を減らす">-</button>
+          <button class="btn-step" onclick="openDatePicker(${item.no}, '${jsArg(item.name)}')" title="日付を指定して回数を増やす">+</button>
+          <button class="btn btn-delete" onclick="deleteMember(${item.no}, '${jsArg(item.name)}')">削除</button>
         </div>
       </div>
     `;
@@ -269,19 +304,22 @@ function renderEditList(data, filterKeyword = "") {
   container.innerHTML = html;
 }
 
-function openAvatarEditor(no, name, currentUrl) {
+function openAvatarEditor(no, name) {
   const box = document.getElementById('datePickerContainer');
+  // 画像データ（data:URL）は大きいのでボタンに埋め込まず、ここで取得する
+  const member = findMember(no);
+  const currentUrl = (member && member.avatarUrl) ? String(member.avatarUrl) : '';
 
   box.className = "date-picker-box";
   box.style.display = "flex";
   box.innerHTML = `
-    <label>🖼️ ${name} さんのアイコン画像設定:</label>
-    <input type="text" id="customAvatarUrl" class="add-input" placeholder="https://... (画像URL)" value="${currentUrl.startsWith('data:') ? '' : currentUrl}" style="font-size:0.8rem;">
+    <label>🖼️ ${escapeHtml(name)} さんのアイコン画像設定:</label>
+    <input type="text" id="customAvatarUrl" class="add-input" placeholder="https://... (画像URL)" value="${escapeHtml(currentUrl.startsWith('data:') ? '' : currentUrl)}" style="font-size:0.8rem;">
     <div style="font-size:0.75rem; color:#666;">またはファイルを選択 (.jpg / .png):</div>
     <input type="file" id="customAvatarFile" accept="image/*" style="font-size:0.8rem;">
     <div class="date-picker-actions" style="margin-top:6px;">
       <button class="btn btn-undo" onclick="closeDatePicker()">キャンセル</button>
-      <button class="btn btn-add" onclick="submitUpdateAvatar(${no}, '${name}')">画像を更新</button>
+      <button class="btn btn-add" onclick="submitUpdateAvatar(${no}, '${jsArg(name)}')">画像を更新</button>
     </div>
   `;
 }
@@ -454,7 +492,7 @@ async function processAudioToPreview(blob) {
         action: 'generateAudioSummaryOnly',
         audioBase64: base64Data,
         mimeType: mimeType
-      });
+      }, { showBusy: false });
 
       // 全画面ポップアップを閉じる
       const procModal = document.getElementById('processingModal');
@@ -519,7 +557,7 @@ async function retryGenerateSummary() {
     action: 'generateAudioSummaryOnly',
     audioBase64: audioData.base64Data,
     mimeType: audioData.mimeType
-  });
+  }, { showBusy: false });
 
   if (procModal) procModal.style.display = 'none';
 
@@ -827,8 +865,8 @@ function renderMemoTimeline() {
       <div class="memo-accordion-body">
         ${bodyHtml}
         <div class="memo-card-actions">
-          <button class="memo-card-btn edit" onclick="startEditMemo('${memo.id}', \`${escapeJsString(memo.text)}\`)">編集</button>
-          <button class="memo-card-btn delete" onclick="deleteMemoItem('${memo.id}')">削除</button>
+          <button class="memo-card-btn edit" onclick="startEditMemo('${jsArg(memo.id)}')">編集</button>
+          <button class="memo-card-btn delete" onclick="deleteMemoItem('${jsArg(memo.id)}')">削除</button>
         </div>
       </div>
     `;
@@ -868,7 +906,18 @@ async function saveMemo() {
   if (globalData) renderEditList(globalData);
 }
 
-function startEditMemo(memoId, currentText) {
+function startEditMemo(memoId) {
+  // メモ本文はボタンに埋め込まず、表示中のデータから取得する（引用符や改行で壊れないように）
+  const member = findMember(currentMemoTargetNo);
+  let currentText = '';
+  if (member) {
+    const memo = (member.memos || []).find(m => String(m.id) === String(memoId));
+    if (memo) {
+      currentText = memo.text;
+    } else if (memoId === 'legacy-1' && member.memo) {
+      currentText = member.memo;
+    }
+  }
   editingMemoId = memoId;
   document.getElementById('memoInput').value = currentText;
   document.getElementById('saveMemoBtn').textContent = '変更を保存';
@@ -910,16 +959,17 @@ function escapeJsString(str) {
 /* --- モーダル・日付指定制御 --- */
 function openDatePicker(no, name) {
   const box = document.getElementById('datePickerContainer');
-  const todayStr = new Date().toISOString().split('T')[0];
+  // toISOString() は世界標準時（UTC）のため、日本時間9時前だと前日になる。日本時間の今日を使う
+  const todayStr = getTodayIsoDateString();
 
   box.className = "date-picker-box";
   box.style.display = "flex";
   box.innerHTML = `
-    <label>📅 ${name} さんの朝礼完了日を選択:</label>
+    <label>📅 ${escapeHtml(name)} さんの朝礼完了日を選択:</label>
     <input type="date" id="customDutyDate" class="date-picker-input" value="${todayStr}">
     <div class="date-picker-actions">
       <button class="btn btn-undo" onclick="closeDatePicker()">キャンセル</button>
-      <button class="btn btn-add" onclick="submitCustomDuty(${no}, '${name}')">完了記録を追加</button>
+      <button class="btn btn-add" onclick="submitCustomDuty(${no}, '${jsArg(name)}')">完了記録を追加</button>
     </div>
   `;
 }
@@ -945,10 +995,27 @@ async function submitCustomDuty(no, name) {
 
 async function decrementDuty(no, name) {
   if (!confirm(`${name} さんの直近の朝礼完了を取り消し（マイナス）しますか？`)) return;
+  const beforeHistory = [...(findMember(no)?.history || [])];
   const res = await sendPost({ action: 'decrement', targetNo: no });
   if (res && res.success) {
-    showUndoBar(`${name} さんの回数を1回減らしました`, { action: 'complete', targetNo: no });
+    // 取り消された日付を前後の履歴の差分から特定し、「元に戻す」ではその日付で記録し直す
+    const undoPayload = { action: 'complete', targetNo: no };
+    const removedDate = findRemovedDate(beforeHistory, findMember(no, res)?.history || []);
+    const removedIso = removedDate ? toIsoHistoryDate(removedDate) : null;
+    if (removedIso) undoPayload.customDate = removedIso;
+    showUndoBar(`${name} さんの回数を1回減らしました`, undoPayload);
   }
+}
+
+// before から1件消えた日付を返す（特定できなければ null）
+function findRemovedDate(before, after) {
+  const rest = [...after];
+  for (const d of before) {
+    const idx = rest.indexOf(d);
+    if (idx === -1) return d;
+    rest.splice(idx, 1);
+  }
+  return null;
 }
 
 function filterMemberList() {
@@ -1003,10 +1070,10 @@ function hideUndoBar() {
 
 // ★ 手動「完了」ボタン押下時の重複チェック
 async function submitDuty(no, name) {
-  const member = globalData?.list?.find(m => Number(m.no) === Number(no));
-  const todayIso = getTodayIsoDateString();
+  const member = findMember(no);
 
-  if (member && member.history && member.history.includes(todayIso)) {
+  // 新形式 "YYYY-MM-DD" と旧形式 "M/D" の両方で今日の完了を確認する
+  if (member && Array.isArray(member.history) && member.history.some(isTodayHistoryDate)) {
     alert(`【確認】\n${name} さんは本日すでに完了が記録されています。`);
     return;
   }
@@ -1079,7 +1146,31 @@ async function executeUndo() {
   await sendPost(payload);
 }
 
-async function sendPost(payload) {
+/* --- 通信中表示（二度押し防止） --- */
+const BUSY_STATUS_TEXT = '⏳ 送信中...';
+let activePostCount = 0;
+
+function setBusy(busy) {
+  document.body.classList.toggle('is-busy', busy);
+  const bar = document.getElementById('recordStatusBar');
+  if (busy) {
+    showRecordStatus(BUSY_STATUS_TEXT, 'info');
+  } else if (bar && bar.textContent === BUSY_STATUS_TEXT) {
+    // 録音中なら録音中の表示に戻す。それ以外は送信中表示だけを消す
+    if (isRecording) {
+      showRecordStatus(`🔴 朝礼を録音中...（他の操作も可能です）`, 'info');
+    } else {
+      hideRecordStatus();
+    }
+  }
+}
+
+// options.showBusy: false のときは送信中表示を出さない（AI要約中モーダルなど専用の表示がある場合）
+async function sendPost(payload, options = {}) {
+  const showBusy = options.showBusy !== false;
+  activePostCount++;
+  if (showBusy) setBusy(true);
+
   try {
     const response = await fetch(GAS_URL, {
       method: 'POST',
@@ -1087,9 +1178,22 @@ async function sendPost(payload) {
     });
 
     const result = await response.json();
-    globalData = result;
-    renderUI(result);
-    renderEditList(result);
+
+    // メンバー一覧を含む応答のときだけ画面を更新する
+    // （エラー応答や要約だけの応答で一覧が「メンバーが登録されていません」に消えないように）
+    if (result && Array.isArray(result.list)) {
+      globalData = result;
+      renderUI(result);
+      renderEditList(result);
+    }
+
+    if (!result || result.success === false) {
+      console.warn('サーバーが失敗を返しました:', result);
+      if (showBusy) {
+        showRecordStatus('❌ 処理に失敗しました。時間をおいてもう一度お試しください。', 'error');
+        setTimeout(hideRecordStatus, 5000);
+      }
+    }
     return result;
 
   } catch (error) {
@@ -1097,6 +1201,9 @@ async function sendPost(payload) {
     console.error(error);
     fetchDutyData();
     return null;
+  } finally {
+    activePostCount--;
+    if (activePostCount === 0) setBusy(false);
   }
 }
 
@@ -1129,6 +1236,11 @@ document.addEventListener("DOMContentLoaded", () => {
   if (headerLeft) {
     headerLeft.style.cursor = "pointer";
     headerLeft.addEventListener("click", () => {
+      // 録音中にページを再読み込みすると録音が消えるため、データの読み直しだけにする
+      if (isRecording) {
+        fetchDutyData();
+        return;
+      }
       location.reload();
     });
   }

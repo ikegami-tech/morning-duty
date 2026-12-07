@@ -29,7 +29,7 @@ body.modal-open {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 16px;
+  margin-top: 13px;
   margin-bottom: 20px;
   gap: 8px;
 }
@@ -647,7 +647,7 @@ h1:hover {
 }
 
 .promise-section {
-  margin-top: 16px;
+  margin-top: 13px;
   padding-top: 14px;
   border-top: 1px solid #cbd5e1;
 }
